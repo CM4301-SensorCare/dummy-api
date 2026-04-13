@@ -3,7 +3,7 @@ patients = [
         "id": 1,
         "name": "Ms. Jones",
         "address": "13 Park Place, Cathays, Cardiff",
-        "status": "warning",
+        "status": "ok",
     },
     {
         "id": 2,
@@ -14,22 +14,20 @@ patients = [
 ]
 
 alerts = [
-    {
-        "id": 1,
-        "patientId": 1,
-        "severity": "info",
-        "sensor": "Bedroom Light Sensor",
-        "message": "Bedroom light turned on at 11:30 AM today, which is 2 hours later than usual.",
-        "time": "2026-03-03T10:30:00Z",
-    },
-    {
-        "id": 2,
-        "patientId": 1,
-        "severity": "alert",
-        "sensor": "Kitchen Temperature Sensor",
-        "message": "Kitchen temperature dropped below 10°C at 4:00 AM today, which is is below the safe threshold.",
-        "time": "2026-03-03T04:00:00Z",
-    },
+    # {
+    #     "id": 1,
+    #     "patientId": 2,
+    #     "severity": "warning",
+    #     "sensor": "Hallway Motion",
+    #     "message": "Motion decreased by 30% over the past week",
+    # },
+    # {
+    #     "id": 2,
+    #     "patientId": 2,
+    #     "severity": "warning",
+    #     "sensor": "Living Room Sound",
+    #     "message": "Ambient noise levels decreased by 25% over the past week",
+    # },
 ]
 
 SENSORS = [
@@ -38,6 +36,11 @@ SENSORS = [
         "friendly_name": "Bedroom Temperature",
         "data_type": "celsius",
         "description": "Monitors ambient temperature in the bedroom.",
+        "thresholds": {
+            "description": "Safety thresholds for bedroom temperature",
+            "warning": {"min": 10.0, "max": 28.0},
+            "alert": {"min": 5.0, "max": 34.0},
+        },
     },
     {
         "sensor_id": 2,

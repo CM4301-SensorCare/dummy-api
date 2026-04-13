@@ -210,6 +210,7 @@ Query parameters:
 - `start` (integer, required): Start timestamp (Unix epoch seconds).
 - `end` (integer, required): End timestamp (Unix epoch seconds).
 - `interval` (integer, required): Minutes between samples.
+- `window` (string, optional): Window label such as `24h` or `7d`. When this is day-based (for example `7d`), `start` is normalized to midnight (00:00:00 UTC).
 
 Validation rules:
 
@@ -264,11 +265,11 @@ Error `404` (sensor):
 
 ## Sensor Data Ranges
 
-Data in `/query` responses is randomly generated within these ranges by `data_type`:
+Data in `/query` responses is generated from deterministic sinusoidal models keyed by `data_type` and the requested timestamp. Each model repeats over a daily cycle and is clipped to these ranges:
 
 - `celsius`: `15.0` to `25.0`
 - `decibels`: `30.0` to `80.0`
 - `events`: `0.0` to `10.0`
 - `lux`: `0.0` to `1000.0`
 
-If a sensor type is unknown, the default range is `0.0` to `100.0`.
+If a sensor type is unknown, the endpoint falls back to a generic sinusoidal model over the default range `0.0` to `100.0`.
