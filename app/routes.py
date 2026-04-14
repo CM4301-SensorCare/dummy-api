@@ -245,3 +245,39 @@ def query_sensor_data(patient_id, sensor_id):
         ts += step
     print(data)
     return jsonify({"data": data, "interval": interval, "data_type": data_type}), 200
+
+
+# POST /patients/:id/sensor/:sensor_id/sync
+# Take a batch of timestamped sensor readings and commit them to an imaginary db
+#
+# {
+#     "data": [
+#         {
+#             "start_time": int,
+#             "end_time": int,
+#             "data": float
+#         }
+#     ]
+# }
+@main.route(
+    "/api/patients/<int:patient_id>/sensors/<int:sensor_id>/sync",
+    methods=["POST"],
+)
+def sync_sensor_data(patient_id, sensor_id):
+    if patient_id not in _patient_ids:
+        return jsonify({"error": "Patient not found"}), 404
+    sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)
+    if sensor is None:
+        return jsonify({"error": "Sensor not found"}), 404
+
+    payload = request.get_json()
+    if not payload or "data" not in payload:
+        return jsonify({"error": "Invalid payload"}), 400
+
+    # Here we would normally process and store the data in a database
+    # For this mock implementation, we'll just print it to the console
+    print(f"Received data sync for patient {patient_id}, sensor {sensor_id}:")
+    for entry in payload["data"]:
+        print(entry)
+
+    return jsonify({"message": "Data synced successfully"}), 200
