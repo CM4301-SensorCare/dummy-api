@@ -14,20 +14,38 @@ patients = [
 ]
 
 alerts = [
-    # {
-    #     "id": 1,
-    #     "patientId": 2,
-    #     "severity": "warning",
-    #     "sensor": "Hallway Motion",
-    #     "message": "Motion decreased by 30% over the past week",
-    # },
-    # {
-    #     "id": 2,
-    #     "patientId": 2,
-    #     "severity": "warning",
-    #     "sensor": "Living Room Sound",
-    #     "message": "Ambient noise levels decreased by 25% over the past week",
-    # },
+    {
+        "id": 1,
+        "patientId": 1,
+        "severity": "warning",
+        "sensor": "Bedroom Temperature",
+        "message": "Temperature exceeded warning threshold",
+        "time": 1776177069,
+    },
+    {
+        "id": 2,
+        "patientId": 2,
+        "severity": "warning",
+        "sensor": "Hallway Motion",
+        "message": "Motion decreased by 30% over the past week",
+        "time": 1776177069,
+    },
+    {
+        "id": 3,
+        "patientId": 2,
+        "severity": "warning",
+        "sensor": "Living Room Sound",
+        "message": "Ambient noise levels decreased by 25% over the past week",
+        "time": 1776177069,
+    },
+    {
+        "id": 4,
+        "patientId": 1,
+        "severity": "alert",
+        "sensor": "Bedroom Light",
+        "message": "Unusual lighting pattern detected",
+        "time": 1776177069,
+    },
 ]
 
 SENSORS = [

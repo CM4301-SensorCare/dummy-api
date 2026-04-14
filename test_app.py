@@ -44,7 +44,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_get_patient_alerts_invalid_patient(self):
         """Test retrieving alerts for a non-existent patient."""
         response = self.client.get("/api/patients/9999/alerts")
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
         self.assertEqual(len(data), 0)
 

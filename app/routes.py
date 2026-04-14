@@ -1,5 +1,6 @@
 import random
 import math
+import time
 from flask import Blueprint, jsonify, request
 from .testdata import patients, alerts, SENSORS
 
@@ -172,8 +173,23 @@ def get_patients():
 
 @main.route("/api/patients/<int:patient_id>/alerts", methods=["GET"])
 def get_patient_alerts(patient_id):
+    if patient_id not in _patient_ids:
+        return jsonify({"error": "Patient not found"}), 404
 
-    patient_alerts = [alert for alert in alerts if alert["patientId"] == patient_id]
+    start = request.args.get("start", type=int)
+    end = request.args.get("end", type=int)
+
+    # If no parameters provided, default to last 3 days
+    if start is None or end is None:
+        end = int(time.time())
+        start = end - (3 * _SECONDS_PER_DAY)
+
+    # Filter alerts by patient and time range
+    patient_alerts = [
+        alert
+        for alert in alerts
+        if alert["patientId"] == patient_id and start <= alert.get("time", 0) <= end
+    ]
 
     return jsonify(patient_alerts), 200
 
