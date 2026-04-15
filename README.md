@@ -15,6 +15,24 @@ pip install -r requirements.txt
 python3 run.py
 ```
 
+## Backend Configuration
+
+The API supports two data backends, allowing you to run it with or without a real database.
+
+1. **DummyDataService (Default)**: Uses an in-memory simulation that mathematically generates deterministic sensor data, alerts, and patient information on the fly. No database setup is required.
+2. **DatabaseService**: Connects to a real MariaDB/MySQL database (`monitoring` schema). To switch to this mode, edit `app/routes.py` and replace `DummyDataService()` with `DatabaseService()`.
+
+## Database Population (Optional)
+
+If you have switched the backend service to use the real database (`DatabaseService` instead of `DummyDataService`), you can quickly seed your local MariaDB instance with mock data:
+
+```bash
+# Ensure your MariaDB instance is running locally with a 'monitoring' schema.
+python3 populate_db.py
+```
+
+This will log into MariaDB (`localhost`, `root`, `password` by default) and populate 3 months of historical sensor data, users, and dummy alert insights. It is entirely optional and only needed if you aren't using the default in-memory simulator.
+
 ## Data Models
 
 ### Patient
