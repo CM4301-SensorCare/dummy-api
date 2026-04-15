@@ -46,7 +46,7 @@ class TestDummyAPI(unittest.TestCase):
         response = self.client.get("/api/patients/9999/alerts")
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
-        self.assertEqual(len(data), 0)
+        self.assertEqual(data.get("error"), "Patient not found")
 
     def test_get_patient_sensors(self):
         """Test retrieving sensors for a patient."""
