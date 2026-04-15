@@ -7,7 +7,7 @@ from .testdata import patients, alerts, SENSORS
 _patient_ids = {p["id"] for p in patients}
 print(f"Loaded patient IDs: {_patient_ids}")
 _data_ranges = {
-    "celsius": (15.0, 25.0),
+    "celsius": (3.0, 25.0),
     "decibels": (10.0, 80.0),
     "events": (0.0, 15.0),
     "lux": (0.0, 1000.0),
@@ -32,6 +32,11 @@ _patient_long_term_trends = {
             "start": 12 * _SECONDS_PER_DAY,
             "end": 0,
             "drop_fraction": 0.25,
+        },
+        "celsius": {
+            "start": 10 * _SECONDS_PER_DAY,
+            "end": 0,
+            "drop_fraction": 0.5,
         },
         "events": {
             "start": 15 * _SECONDS_PER_DAY,
@@ -76,6 +81,17 @@ _sensor_models = {
         "period": _SECONDS_PER_DAY,
         "harmonics": ((0.18, _SECONDS_PER_DAY / 2, math.pi / 4),),
         "phase": -math.pi / 2,
+    },
+}
+
+# Configurable alert thresholds
+_ALERT_THRESHOLDS = {
+    "celsius": {
+        "min": 15.0,
+        "max": 35.0,
+    },
+    "events": {
+        "no_activity_hours": 24,
     },
 }
 
@@ -158,6 +174,137 @@ def _clip_sensor_value(data_type, value):
     return round(max(lo, min(hi, value)), 2)
 
 
+def _get_current_sensor_value(sensor_id, patient_id, data_type):
+    """Get the current simulated sensor reading at the given time."""
+    now = int(time.time())
+    value = _generate_sinusoidal_value(data_type, now, sensor_id)
+    value = _apply_patient_trend(patient_id, data_type, now, now, value)
+    value = _apply_universal_noise(data_type, value)
+    value = _add_integer_noise(data_type, value)
+    return _clip_sensor_value(data_type, value)
+
+
+def _get_event_count_in_window(sensor_id, patient_id, start_time, end_time):
+    """Count events in a time window for a motion sensor."""
+    event_count = 0
+    step = 60 * 60  # Check hourly
+    ts = start_time
+    while ts <= end_time:
+        value = _generate_sinusoidal_value("events", ts, sensor_id)
+        value = _apply_patient_trend(patient_id, "events", ts, end_time, value)
+        value = _apply_universal_noise("events", value)
+        value = _add_integer_noise("events", value)
+        value = _round_if_needed("events", value)
+        if value > 0:
+            event_count += int(value)
+        ts += step
+    return event_count
+
+
+def _get_sensor_value_for_day(sensor_id, patient_id, data_type, day_start_timestamp):
+    """Get a representative sensor value for a specific day (midpoint of the day)."""
+    day_midpoint = day_start_timestamp + (_SECONDS_PER_DAY // 2)
+    value = _generate_sinusoidal_value(data_type, day_midpoint, sensor_id)
+    value = _apply_patient_trend(
+        patient_id, data_type, day_midpoint, day_midpoint, value
+    )
+    value = _apply_universal_noise(data_type, value)
+    value = _add_integer_noise(data_type, value)
+    return _clip_sensor_value(data_type, value)
+
+
+def _generate_alerts():
+    """Generate threshold-based alerts for temperature and motion sensors.
+
+    Alerts are generated for each day that a threshold is violated, looking back
+    over a 30-day window.
+    """
+    generated_alerts = []
+    alert_id = 1
+    now = int(time.time())
+
+    # Look back 30 days
+    days_to_check = 30
+    window_start = now - (days_to_check * _SECONDS_PER_DAY)
+
+    for patient in patients:
+        patient_id = patient["id"]
+
+        for sensor in SENSORS:
+            sensor_id = sensor["sensor_id"]
+            data_type = sensor["data_type"]
+            friendly_name = sensor["friendly_name"]
+
+            # Temperature threshold alerts - check each day
+            if data_type == "celsius":
+                thresholds = _ALERT_THRESHOLDS.get("celsius", {})
+                min_threshold = thresholds.get("min", 0)
+                max_threshold = thresholds.get("max", 100)
+
+                # Check each day in the window
+                day_ts = (window_start // _SECONDS_PER_DAY) * _SECONDS_PER_DAY
+                while day_ts <= now:
+                    value = _get_sensor_value_for_day(
+                        sensor_id, patient_id, data_type, day_ts
+                    )
+
+                    if value < min_threshold:
+                        alert = {
+                            "id": alert_id,
+                            "patientId": patient_id,
+                            "severity": "alert",
+                            "sensor": friendly_name,
+                            "message": f"{friendly_name} below {min_threshold}°C (was {value}°C)",
+                            "time": day_ts + _SECONDS_PER_DAY // 2,
+                        }
+                        generated_alerts.append(alert)
+                        alert_id += 1
+                    elif value > max_threshold:
+                        alert = {
+                            "id": alert_id,
+                            "patientId": patient_id,
+                            "severity": "alert",
+                            "sensor": friendly_name,
+                            "message": f"{friendly_name} above {max_threshold}°C (was {value}°C)",
+                            "time": day_ts + _SECONDS_PER_DAY // 2,
+                        }
+                        generated_alerts.append(alert)
+                        alert_id += 1
+
+                    day_ts += _SECONDS_PER_DAY
+
+            # Motion event threshold alerts - check each day
+            elif data_type == "events":
+                thresholds = _ALERT_THRESHOLDS.get("events", {})
+                no_activity_hours = thresholds.get("no_activity_hours", 24)
+
+                # Check each day in the window
+                day_ts = (window_start // _SECONDS_PER_DAY) * _SECONDS_PER_DAY
+                while day_ts <= now:
+                    day_start = day_ts
+                    day_end = day_ts + _SECONDS_PER_DAY
+
+                    event_count = _get_event_count_in_window(
+                        sensor_id, patient_id, day_start, day_end
+                    )
+
+                    if event_count == 0:
+                        alert = {
+                            "id": alert_id,
+                            "patientId": patient_id,
+                            "severity": "warning",
+                            "sensor": friendly_name,
+                            "message": f"No movement detected in {friendly_name} for {no_activity_hours} hours",
+                            "time": day_ts + _SECONDS_PER_DAY // 2,
+                        }
+                        generated_alerts.append(alert)
+                        alert_id += 1
+
+                    day_ts += _SECONDS_PER_DAY
+
+    return generated_alerts
+
+
 main = Blueprint("main", __name__)
 
 
@@ -184,10 +331,13 @@ def get_patient_alerts(patient_id):
         end = int(time.time())
         start = end - (3 * _SECONDS_PER_DAY)
 
+    # Generate alerts based on current thresholds
+    generated_alerts = _generate_alerts()
+
     # Filter alerts by patient and time range
     patient_alerts = [
         alert
-        for alert in alerts
+        for alert in generated_alerts
         if alert["patientId"] == patient_id and start <= alert.get("time", 0) <= end
     ]
 
