@@ -1,22 +1,18 @@
 # API Documentation
 
-AI generated docs (without warranty don't @ me). Up to date as of 17/03/2026.
+AI generated docs (without warranty don't @ me). Up to date as of 15/04/2026.
 
-P.S. not sure if requirements.txt is up to date. Probably is though.
-
-## Overview
-
-This service exposes a small REST API for patient monitoring data.
+This service exposes a REST API for reading and syncing patient monitoring data.
 
 - Base URL: `http://127.0.0.1:5000`
 - Content type: `application/json`
-- CORS: enabled for all origins
+- CORS: Enabled for all origins
 
 ## Run Locally
 
 ```bash
 pip install -r requirements.txt
-python run.py
+python3 run.py
 ```
 
 ## Data Models
@@ -41,7 +37,7 @@ python run.py
   "severity": "warning",
   "sensor": "Bedroom Light Sensor",
   "message": "Bedroom light turned on at 10:28...",
-  "time": "2026-03-03T10:30:00Z"
+  "time": 1711100000
 }
 ```
 
@@ -104,11 +100,14 @@ Response `200`:
 
 `GET /api/patients/{patient_id}/alerts`
 
-Returns alerts filtered by `patient_id`.
+Returns alerts filtered by `patient_id`. 
 
 Path parameters:
-
 - `patient_id` (integer): Patient identifier.
+
+Query parameters (optional):
+- `start` (integer): Start timestamp (Unix epoch seconds). Default is 3 days ago.
+- `end` (integer): End timestamp (Unix epoch seconds). Default is now.
 
 Response `200`:
 
@@ -120,15 +119,18 @@ Response `200`:
     "severity": "warning",
     "sensor": "Bedroom Light Sensor",
     "message": "Bedroom light turned on at 10:28...",
-    "time": "2026-03-03T10:30:00Z"
+    "time": 1711100000
   }
 ]
 ```
 
-Notes:
+Error `404` (patient):
 
-- If no alerts exist for the patient, an empty array is returned.
-- This endpoint does not currently validate whether the patient exists.
+```json
+{
+  "error": "Patient not found"
+}
+```
 
 ### List Sensor IDs for a Patient
 
@@ -137,7 +139,6 @@ Notes:
 Returns available sensor IDs.
 
 Path parameters:
-
 - `patient_id` (integer): Patient identifier.
 
 Response `200`:
@@ -163,7 +164,6 @@ Error `404`:
 Returns metadata for a sensor.
 
 Path parameters:
-
 - `patient_id` (integer): Patient identifier.
 - `sensor_id` (integer): Sensor identifier.
 
@@ -178,7 +178,7 @@ Response `200`:
 }
 ```
 
-Error `404` (patient):
+Error `404` (patient/sensor):
 
 ```json
 {
@@ -186,37 +186,21 @@ Error `404` (patient):
 }
 ```
 
-Error `404` (sensor):
-
-```json
-{
-  "error": "Sensor not found"
-}
-```
-
 ### Query Sensor Time-Series Data
 
 `GET /api/patients/{patient_id}/sensors/{sensor_id}/query`
 
-Returns generated sensor readings for the given time window.
+Returns sensor readings for the given time window.
 
 Path parameters:
-
 - `patient_id` (integer): Patient identifier.
 - `sensor_id` (integer): Sensor identifier.
 
 Query parameters:
-
 - `start` (integer, required): Start timestamp (Unix epoch seconds).
 - `end` (integer, required): End timestamp (Unix epoch seconds).
 - `interval` (integer, required): Minutes between samples.
-- `window` (string, optional): Window label such as `24h` or `7d`. When this is day-based (for example `7d`), `start` is normalized to midnight (00:00:00 UTC).
-
-Validation rules:
-
-- `start`, `end`, and `interval` are required.
-- `interval` must be greater than 0.
-- `start` must be less than `end`.
+- `window` (string, optional): Window label such as `24h` or `7d`. When this is day-based (for example `7d`), `start` is normalized to midnight.
 
 Response `200`:
 
@@ -231,7 +215,7 @@ Response `200`:
 }
 ```
 
-Error `400` (missing query params):
+Error `400` (missing query params or invalid values):
 
 ```json
 {
@@ -239,15 +223,7 @@ Error `400` (missing query params):
 }
 ```
 
-Error `400` (invalid values):
-
-```json
-{
-  "error": "Invalid query parameters"
-}
-```
-
-Error `404` (patient):
+Error `404` (patient/sensor):
 
 ```json
 {
@@ -255,21 +231,50 @@ Error `404` (patient):
 }
 ```
 
-Error `404` (sensor):
+### Sync Sensor Data
+
+`POST /api/patients/{patient_id}/sensors/{sensor_id}/sync`
+
+Syncs a batch of timestamped sensor readings for a given patient and sensor id.
+
+Path parameters:
+- `patient_id` (integer): Patient identifier.
+- `sensor_id` (integer): Sensor identifier.
+
+Request Body:
+
+```json
+{
+    "data": [
+        {
+            "start_time": 1709462400,
+            "end_time": 1709466000,
+            "data": 19.42
+        }
+    ]
+}
+```
+
+Response `200`:
+
+```json
+{
+  "message": "Data synced successfully"
+}
+```
+
+Error `400` (invalid payload):
+
+```json
+{
+  "error": "Invalid payload"
+}
+```
+
+Error `404` (patient/sensor):
 
 ```json
 {
   "error": "Sensor not found"
 }
 ```
-
-## Sensor Data Ranges
-
-Data in `/query` responses is generated from deterministic sinusoidal models keyed by `data_type` and the requested timestamp. Each model repeats over a daily cycle and is clipped to these ranges:
-
-- `celsius`: `15.0` to `25.0`
-- `decibels`: `30.0` to `80.0`
-- `events`: `0.0` to `10.0`
-- `lux`: `0.0` to `1000.0`
-
-If a sensor type is unknown, the endpoint falls back to a generic sinusoidal model over the default range `0.0` to `100.0`.
