@@ -15,6 +15,7 @@ _data_ranges = {
 
 _SECONDS_PER_DAY = 24 * 60 * 60
 
+
 def _is_day_window(window):
     if not window:
         return False
@@ -94,6 +95,7 @@ _ALERT_THRESHOLDS = {
     },
 }
 
+
 def _generate_sinusoidal_value(data_type, timestamp, sensor_id):
     lo, hi = _data_ranges.get(data_type, (0.0, 100.0))
     model = _sensor_models.get(
@@ -128,6 +130,7 @@ def _generate_sinusoidal_value(data_type, timestamp, sensor_id):
 
     return value
 
+
 def _apply_patient_trend(patient_id, data_type, timestamp, query_end_timestamp, value):
     trend = _patient_long_term_trends.get(patient_id, {}).get(data_type)
     if trend is None:
@@ -148,9 +151,11 @@ def _apply_patient_trend(patient_id, data_type, timestamp, query_end_timestamp, 
     drop_fraction = trend.get("drop_fraction", 0.0) * smooth_progress
     return value * (1.0 - drop_fraction)
 
+
 def _apply_universal_noise(data_type, value):
     noise_level = _noise_levels.get(data_type, 1.0)
     return value + random.uniform(-noise_level, noise_level)
+
 
 def _round_if_needed(data_type, value):
     if data_type in ["events"]:
@@ -163,9 +168,11 @@ def _add_integer_noise(data_type, value):
         return max(0, value + random.choice([-1, 0, 0, 0, 0, 1]))
     return value
 
+
 def _clip_sensor_value(data_type, value):
     lo, hi = _data_ranges.get(data_type, (0.0, 100.0))
     return round(max(lo, min(hi, value)), 2)
+
 
 def _get_current_sensor_value(sensor_id, patient_id, data_type):
     now = int(time.time())
@@ -174,6 +181,7 @@ def _get_current_sensor_value(sensor_id, patient_id, data_type):
     value = _apply_universal_noise(data_type, value)
     value = _add_integer_noise(data_type, value)
     return _clip_sensor_value(data_type, value)
+
 
 def _get_event_count_in_window(sensor_id, patient_id, start_time, end_time):
     event_count = 0
@@ -190,6 +198,7 @@ def _get_event_count_in_window(sensor_id, patient_id, start_time, end_time):
         ts += step
     return event_count
 
+
 def _get_sensor_value_for_day(sensor_id, patient_id, data_type, day_start_timestamp):
     day_midpoint = day_start_timestamp + (_SECONDS_PER_DAY // 2)
     value = _generate_sinusoidal_value(data_type, day_midpoint, sensor_id)
@@ -199,6 +208,7 @@ def _get_sensor_value_for_day(sensor_id, patient_id, data_type, day_start_timest
     value = _apply_universal_noise(data_type, value)
     value = _add_integer_noise(data_type, value)
     return _clip_sensor_value(data_type, value)
+
 
 def _generate_alerts():
     generated_alerts = []
@@ -284,7 +294,7 @@ def _generate_alerts():
 class DummyDataService(DataService):
     def get_patients(self):
         return patients
-    
+
     def generate_patient_dataset(
         self,
         patient_id,
@@ -332,14 +342,18 @@ class DummyDataService(DataService):
                 }
             )
 
-        return {
-            "patient_id": patient_id,
-            "start_ts": start,
-            "end_ts": end,
-            "interval_minutes": interval,
-            "sensors": sensors_payload,
-        }, None, 200
-        
+        return (
+            {
+                "patient_id": patient_id,
+                "start_ts": start,
+                "end_ts": end,
+                "interval_minutes": interval,
+                "sensors": sensors_payload,
+            },
+            None,
+            200,
+        )
+
     def get_patient_alerts(self, patient_id, start, end):
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
@@ -353,16 +367,17 @@ class DummyDataService(DataService):
 
         # SWAP! Get enough historical data (60 days) to calculate insights
         payload, err, status = self.generate_patient_dataset(
-            patient_id, 
-            end_time - (60 * _SECONDS_PER_DAY), 
-            end_time, 
-            60  # interval=60 minutes to reduce processing time but still give hourly insights
+            patient_id,
+            end_time - (60 * _SECONDS_PER_DAY),
+            end_time,
+            60,  # interval=60 minutes to reduce processing time but still give hourly insights
         )
         if err:
             return None, err, status
 
-        from .insight_bridge import generate_insights_for_alerts
-        patient_alerts = generate_insights_for_alerts(payload, patient_id, end_time)
+        from .anomaly_insight.api import generate_insights
+
+        patient_alerts = generate_insights(payload, patient_id, end_time)
 
         return patient_alerts, None, 200
 
@@ -370,7 +385,7 @@ class DummyDataService(DataService):
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
         return {"ids": [s["sensor_id"] for s in SENSORS]}, None, 200
-        
+
     def get_sensor_info(self, patient_id, sensor_id):
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
@@ -412,7 +427,7 @@ class DummyDataService(DataService):
                 }
             )
             ts += step
-        
+
         return {"data": data, "interval": interval, "data_type": data_type}, None, 200
 
     def sync_sensor_data(self, patient_id, sensor_id, payload):
