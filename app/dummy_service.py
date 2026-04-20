@@ -303,6 +303,16 @@ class DummyDataService(DataService):
         interval,
         window=None,
     ):
+        if not hasattr(self, '_dataset_cache'):
+            self._dataset_cache = {}
+
+        # Round times to the nearest 5 minutes
+        r_start = start - (start % 300) if start else start
+        r_end = end - (end % 300) if end else end
+        cache_key = (patient_id, r_start, r_end, interval, window)
+        if cache_key in self._dataset_cache:
+            return self._dataset_cache[cache_key], None, 200
+
         """
         Generate a fixed dataset for all sensors belonging to a patient.
 
@@ -342,19 +352,27 @@ class DummyDataService(DataService):
                 }
             )
 
-        return (
-            {
+        res = {
                 "patient_id": patient_id,
                 "start_ts": start,
                 "end_ts": end,
                 "interval_minutes": interval,
                 "sensors": sensors_payload,
-            },
-            None,
-            200,
-        )
+            }
+        self._dataset_cache[cache_key] = res
+        return res, None, 200
 
     def get_patient_alerts(self, patient_id, start, end):
+        if not hasattr(self, '_alerts_cache'):
+            self._alerts_cache = {}
+            
+        # Round times to the nearest 5 minutes
+        r_start = start - (start % 300) if start else start
+        r_end = end - (end % 300) if end else end
+        cache_key = (patient_id, r_start, r_end)
+        if cache_key in self._alerts_cache:
+            return self._alerts_cache[cache_key], None, 200
+
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
 
@@ -379,6 +397,7 @@ class DummyDataService(DataService):
 
         patient_alerts = generate_insights(payload, patient_id, end_time)
 
+        self._alerts_cache[cache_key] = patient_alerts
         return patient_alerts, None, 200
 
     def get_patient_sensors(self, patient_id):
@@ -395,6 +414,16 @@ class DummyDataService(DataService):
         return sensor, None, 200
 
     def query_sensor_data(self, patient_id, sensor_id, start, end, interval, window):
+        if not hasattr(self, '_sensor_cache'):
+            self._sensor_cache = {}
+
+        # Round times to the nearest 5 minutes so rapid session queries hit the same cache
+        r_start = start - (start % 300) if start else start
+        r_end = end - (end % 300) if end else end
+        cache_key = (patient_id, sensor_id, r_start, r_end, interval, window)
+        if cache_key in self._sensor_cache:
+            return self._sensor_cache[cache_key], None, 200
+
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
         sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)
@@ -428,7 +457,9 @@ class DummyDataService(DataService):
             )
             ts += step
 
-        return {"data": data, "interval": interval, "data_type": data_type}, None, 200
+        res = {"data": data, "interval": interval, "data_type": data_type}
+        self._sensor_cache[cache_key] = res
+        return res, None, 200
 
     def sync_sensor_data(self, patient_id, sensor_id, payload):
         if patient_id not in _patient_ids:
