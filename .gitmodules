@@ -1,0 +1,3 @@
+[submodule "app/anomaly_insight"]
+	path = app/anomaly_insight
+	url = /Users/sam/Documents/GitHub/anomaly_insight_repo

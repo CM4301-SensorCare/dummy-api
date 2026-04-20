@@ -284,6 +284,61 @@ def _generate_alerts():
 class DummyDataService(DataService):
     def get_patients(self):
         return patients
+    
+    def generate_patient_dataset(
+        self,
+        patient_id,
+        start,
+        end,
+        interval,
+        window=None,
+    ):
+        """
+        Generate a fixed dataset for all sensors belonging to a patient.
+
+        This is intended for offline testing, where the same generated baseline
+        can be saved and reused before injecting scenario-specific anomalies.
+        """
+        sensors_response, error, status = self.get_patient_sensors(patient_id)
+        if error:
+            return None, error, status
+
+        sensors_payload = []
+
+        for sensor_id in sensors_response["ids"]:
+            sensor_info, error, status = self.get_sensor_info(patient_id, sensor_id)
+            if error:
+                return None, error, status
+
+            sensor_data, error, status = self.query_sensor_data(
+                patient_id=patient_id,
+                sensor_id=sensor_id,
+                start=start,
+                end=end,
+                interval=interval,
+                window=window,
+            )
+            if error:
+                return None, error, status
+
+            sensors_payload.append(
+                {
+                    "sensor_id": sensor_id,
+                    "friendly_name": sensor_info.get("friendly_name"),
+                    "data_type": sensor_info.get("data_type"),
+                    "description": sensor_info.get("description"),
+                    "interval": sensor_data.get("interval"),
+                    "data": sensor_data.get("data", []),
+                }
+            )
+
+        return {
+            "patient_id": patient_id,
+            "start_ts": start,
+            "end_ts": end,
+            "interval_minutes": interval,
+            "sensors": sensors_payload,
+        }, None, 200
         
     def get_patient_alerts(self, patient_id, start, end):
         if patient_id not in _patient_ids:
@@ -296,13 +351,18 @@ class DummyDataService(DataService):
             start_time = start
             end_time = end
 
-        generated_alerts = _generate_alerts()
+        # SWAP! Get enough historical data (60 days) to calculate insights
+        payload, err, status = self.generate_patient_dataset(
+            patient_id, 
+            end_time - (60 * _SECONDS_PER_DAY), 
+            end_time, 
+            60  # interval=60 minutes to reduce processing time but still give hourly insights
+        )
+        if err:
+            return None, err, status
 
-        patient_alerts = [
-            alert
-            for alert in generated_alerts
-            if alert["patientId"] == patient_id and start_time <= alert.get("time", 0) <= end_time
-        ]
+        from .insight_bridge import generate_insights_for_alerts
+        patient_alerts = generate_insights_for_alerts(payload, patient_id, end_time)
 
         return patient_alerts, None, 200
 
@@ -339,7 +399,7 @@ class DummyDataService(DataService):
 
         data = []
         ts = start
-        while ts <= end:
+        while ts < end:
             value = _generate_sinusoidal_value(data_type, ts, sensor_id)
             value = _apply_patient_trend(patient_id, data_type, ts, end, value)
             value = _apply_universal_noise(data_type, value)
@@ -347,7 +407,7 @@ class DummyDataService(DataService):
             value = _round_if_needed(data_type, value)
             data.append(
                 {
-                    "timestamp": ts + (5 * 60 * 60),
+                    "timestamp": ts,
                     "data": _clip_sensor_value(data_type, value),
                 }
             )
