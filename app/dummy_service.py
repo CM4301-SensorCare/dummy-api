@@ -97,6 +97,9 @@ _ALERT_THRESHOLDS = {
 
 
 def _generate_sinusoidal_value(data_type, timestamp, sensor_id):
+    # offset the data by 4 hours to make the rest period more conventional
+    timestamp -= 4 * 3600
+
     lo, hi = _data_ranges.get(data_type, (0.0, 100.0))
     model = _sensor_models.get(
         data_type,
@@ -292,6 +295,61 @@ def _generate_alerts():
 
 
 class DummyDataService(DataService):
+    def __init__(self):
+        print(
+            "Generating 3 months of static dummy data for the session. Please wait..."
+        )
+        self._session_start_time = int(time.time())
+        self._session_start_time -= self._session_start_time % 60
+        self._3_month_start = self._session_start_time - (90 * _SECONDS_PER_DAY)
+        self._db_data = {}
+        for patient in patients:
+            pid = patient["id"]
+            self._db_data[pid] = {}
+            for sensor in SENSORS:
+                sid = sensor["sensor_id"]
+                data_type = sensor["data_type"]
+                minute_data = {}
+                ts = self._3_month_start
+                while ts <= self._session_start_time:
+                    value = _generate_sinusoidal_value(data_type, ts, sid)
+                    value = _apply_patient_trend(
+                        pid, data_type, ts, self._session_start_time, value
+                    )
+                    value = _apply_universal_noise(data_type, value)
+                    value = _add_integer_noise(data_type, value)
+                    value = _round_if_needed(data_type, value)
+                    minute_data[ts] = _clip_sensor_value(data_type, value)
+                    ts += 60
+                self._db_data[pid][sid] = minute_data
+
+        self._alerts_cache = {}
+        self._alerts_last_generated = {}
+
+        self._precalced_7d = {}
+        self._precalced_30d = {}
+
+        print("Pre-calculating 7-day and 30-day insights for all patients...")
+        from .anomaly_insight.api import generate_insights
+
+        end_time = self._session_start_time
+        for patient in patients:
+            pid = patient["id"]
+
+            payload_7d, _, _ = self.generate_patient_dataset(
+                pid, end_time - (37 * _SECONDS_PER_DAY), end_time, 60
+            )
+            alerts_7d = generate_insights(payload_7d, pid, end_time, analysis_days=7)
+            self._precalced_7d[pid] = alerts_7d
+
+            payload_30d, _, _ = self.generate_patient_dataset(
+                pid, end_time - (60 * _SECONDS_PER_DAY), end_time, 60
+            )
+            alerts_30d = generate_insights(payload_30d, pid, end_time, analysis_days=30)
+            self._precalced_30d[pid] = alerts_30d
+
+        print("Finished pre-calculating insights.")
+
     def get_patients(self):
         return patients
 
@@ -303,7 +361,7 @@ class DummyDataService(DataService):
         interval,
         window=None,
     ):
-        if not hasattr(self, '_dataset_cache'):
+        if not hasattr(self, "_dataset_cache"):
             self._dataset_cache = {}
 
         # Round times to the nearest 5 minutes
@@ -353,52 +411,30 @@ class DummyDataService(DataService):
             )
 
         res = {
-                "patient_id": patient_id,
-                "start_ts": start,
-                "end_ts": end,
-                "interval_minutes": interval,
-                "sensors": sensors_payload,
-            }
+            "patient_id": patient_id,
+            "start_ts": start,
+            "end_ts": end,
+            "interval_minutes": interval,
+            "sensors": sensors_payload,
+        }
         self._dataset_cache[cache_key] = res
         return res, None, 200
 
     def get_patient_alerts(self, patient_id, start, end):
-        if not hasattr(self, '_alerts_cache'):
-            self._alerts_cache = {}
-            
-        # Round times to the nearest 5 minutes
-        r_start = start - (start % 300) if start else start
-        r_end = end - (end % 300) if end else end
-        cache_key = (patient_id, r_start, r_end)
-        if cache_key in self._alerts_cache:
-            return self._alerts_cache[cache_key], None, 200
-
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
 
         if start is None or end is None:
-            end_time = int(time.time())
-            start_time = end_time - (3 * _SECONDS_PER_DAY)
+            duration = 7 * _SECONDS_PER_DAY
         else:
-            start_time = start
-            end_time = end
+            duration = end - start
 
-        # SWAP! Get enough historical data (60 days) to calculate insights
-        payload, err, status = self.generate_patient_dataset(
-            patient_id,
-            end_time - (60 * _SECONDS_PER_DAY),
-            end_time,
-            60,  # interval=60 minutes to reduce processing time but still give hourly insights
-        )
-        if err:
-            return None, err, status
+        if duration > 7 * _SECONDS_PER_DAY:
+            alerts = getattr(self, "_precalced_30d", {}).get(patient_id, [])
+        else:
+            alerts = getattr(self, "_precalced_7d", {}).get(patient_id, [])
 
-        from .anomaly_insight.api import generate_insights
-
-        patient_alerts = generate_insights(payload, patient_id, end_time)
-
-        self._alerts_cache[cache_key] = patient_alerts
-        return patient_alerts, None, 200
+        return alerts, None, 200
 
     def get_patient_sensors(self, patient_id):
         if patient_id not in _patient_ids:
@@ -414,7 +450,7 @@ class DummyDataService(DataService):
         return sensor, None, 200
 
     def query_sensor_data(self, patient_id, sensor_id, start, end, interval, window):
-        if not hasattr(self, '_sensor_cache'):
+        if not hasattr(self, "_sensor_cache"):
             self._sensor_cache = {}
 
         # Round times to the nearest 5 minutes so rapid session queries hit the same cache
@@ -444,15 +480,26 @@ class DummyDataService(DataService):
         data = []
         ts = start
         while ts < end:
-            value = _generate_sinusoidal_value(data_type, ts, sensor_id)
-            value = _apply_patient_trend(patient_id, data_type, ts, end, value)
-            value = _apply_universal_noise(data_type, value)
-            value = _add_integer_noise(data_type, value)
-            value = _round_if_needed(data_type, value)
+            # align to 60 boundary
+            lookup_ts = ts - (ts % 60)
+            if (
+                patient_id in self._db_data
+                and sensor_id in self._db_data[patient_id]
+                and lookup_ts in self._db_data[patient_id][sensor_id]
+            ):
+                value = self._db_data[patient_id][sensor_id][lookup_ts]
+            else:
+                value = _generate_sinusoidal_value(data_type, ts, sensor_id)
+                value = _apply_patient_trend(patient_id, data_type, ts, end, value)
+                value = _apply_universal_noise(data_type, value)
+                value = _add_integer_noise(data_type, value)
+                value = _round_if_needed(data_type, value)
+                value = _clip_sensor_value(data_type, value)
+
             data.append(
                 {
                     "timestamp": ts,
-                    "data": _clip_sensor_value(data_type, value),
+                    "data": value,
                 }
             )
             ts += step
