@@ -10,6 +10,8 @@ This service exposes a REST API for reading and syncing patient monitoring data.
 
 ## Run Locally
 
+First, ensure your `.env` file contains `REMOTE_PASSWORD=...` for the login to your local db instance.
+
 ```bash
 pip install -r requirements.txt
 python3 run.py

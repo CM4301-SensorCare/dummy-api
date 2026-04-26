@@ -1,12 +1,17 @@
-import mysql.connector  # @Will idk what you'll use for mariadb connection
-import json
+import mariadb
 import time
+import os
 from .services import DataService
+
+
+#todo, for consistency, I'ma try get this using some of the localhub core utils
+#      First, however, I'm getting this working.
+#      - will
 
 
 class DatabaseService(DataService):
     def __init__(
-        self, host="127.0.0.1", user="root", password="password", database="monitoring"
+        self, host="127.0.0.1", user="root", password=os.getenv("REMOTE_PASSWORD"), database="sensorhub"  # todo: chuck this on a proper config solution
     ):
         self.config = {
             "host": host,
@@ -16,7 +21,7 @@ class DatabaseService(DataService):
         }
 
     def _get_connection(self):
-        return mysql.connector.connect(**self.config)
+        return mariadb.connect(**self.config)
 
     def get_patients(self):
         try:
