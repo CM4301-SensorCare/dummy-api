@@ -1,5 +1,4 @@
 flask
 flask-cors
-mysql-connector-python
-mariadb >= 1.1.14
+mariadb >= 1.1.14   # turns out this needs MariaDB Connector C preinstalled  (package manager, not pip) -- this may be easier to install first globally
 python-dotenv >= 1.2.2
