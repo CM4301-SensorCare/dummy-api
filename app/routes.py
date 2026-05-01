@@ -8,8 +8,8 @@ main = Blueprint("main", __name__)
 # DummyDataService will generate random sinusoidal data for testing.
 # DatabaseService will (hypothetically) connect to MariaDB and fetch real data.
 
-data_service = DummyDataService()
-# data_service = DatabaseService()
+# data_service: DummyDataService = DummyDataService()
+data_service: DatabaseService = DatabaseService()
 
 
 @main.route("/")
@@ -71,12 +71,25 @@ def query_sensor_data(patient_id, sensor_id):
 
 
 @main.route(
-    "/api/patients/<int:patient_id>/sensors/<int:sensor_id>/sync",
+    "/api/patients/<patient_id>/sensors/<sensor_id>/sync",
     methods=["POST"],
 )
 def sync_sensor_data(patient_id, sensor_id):
     payload = request.get_json()
     data, error, status = data_service.sync_sensor_data(patient_id, sensor_id, payload)
+
+    if error:
+        return jsonify({"error": error}), status
+
+    return jsonify(data), status
+
+@main.route(
+    "/api/patients/<patient_id>/sensors/add",
+    methods=["POST"],
+)
+def add_sensor_data(patient_id):
+    payload = request.get_json()
+    data, error, status = data_service.pair_sensor(patient_id, payload)
 
     if error:
         return jsonify({"error": error}), status

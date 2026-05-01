@@ -107,6 +107,9 @@ class DatabaseService(DataService):
                 cursor.close()
                 conn.close()
 
+    def pair_sensor(self, residence_id, payload):
+        raise RuntimeError("Unimplemented")
+
     def query_sensor_data(self, patient_id, sensor_id, start, end, interval, window):
         if not start or not end or not interval:
             return None, "start, end, and interval query parameters are required", 400
