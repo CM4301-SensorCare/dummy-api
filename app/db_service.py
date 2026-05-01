@@ -1,6 +1,8 @@
 import mariadb
 import time
 import os
+
+from .core import util
 from .services import DataService
 
 
@@ -108,7 +110,24 @@ class DatabaseService(DataService):
                 conn.close()
 
     def pair_sensor(self, residence_id, payload):
-        raise RuntimeError("Unimplemented")
+        sensor_id = payload["sensor_id"]
+        friendly_name = payload["friendly_name"]
+        data_type = payload["data_type"]
+        encoding_type = payload["data_type"]
+        description = payload["description"]
+        try:
+            conn = self._get_connection()
+            cursor = conn.cursor(dictionary=True)
+            query = "INSERT INTO SensorData VALUES (?, ?, ?, ?, ?, ?, ?)"
+            cursor.execute(query, (sensor_id, residence_id, friendly_name, encoding_type, data_type, description, util.unix_now()))
+            conn.commit()
+            return None, "Successfully Paired", 200
+        except Exception as e:
+            return None, str(e), 500
+        finally:
+            if "conn" in locals():
+                cursor.close()
+                conn.close()
 
     def query_sensor_data(self, patient_id, sensor_id, start, end, interval, window):
         if not start or not end or not interval:
