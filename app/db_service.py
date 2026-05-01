@@ -118,7 +118,7 @@ class DatabaseService(DataService):
         try:
             conn = self._get_connection()
             cursor = conn.cursor(dictionary=True)
-            query = "INSERT INTO SensorData VALUES (?, ?, ?, ?, ?, ?, ?)"
+            query = "INSERT INTO Sensor VALUES (?, ?, ?, ?, ?, ?, ?)"
             cursor.execute(query, (sensor_id, residence_id, friendly_name, encoding_type, data_type, description, util.unix_now()))
             conn.commit()
             return None, "Successfully Paired", 200
