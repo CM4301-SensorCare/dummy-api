@@ -37,7 +37,7 @@ class DatabaseService(DataService):
             print(f"Error: {e}")
             return []
         finally:
-            if "conn" in locals() and conn.is_connected():
+            if "conn" in locals():
                 cursor.close()
                 conn.close()
 
@@ -65,7 +65,7 @@ class DatabaseService(DataService):
         except Exception as e:
             return None, str(e), 500
         finally:
-            if "conn" in locals() and conn.is_connected():
+            if "conn" in locals():
                 cursor.close()
                 conn.close()
 
@@ -86,7 +86,7 @@ class DatabaseService(DataService):
         except Exception as e:
             return None, str(e), 500
         finally:
-            if "conn" in locals() and conn.is_connected():
+            if "conn" in locals():
                 cursor.close()
                 conn.close()
 
@@ -103,7 +103,7 @@ class DatabaseService(DataService):
         except Exception as e:
             return None, str(e), 500
         finally:
-            if "conn" in locals() and conn.is_connected():
+            if "conn" in locals():
                 cursor.close()
                 conn.close()
 
@@ -146,7 +146,7 @@ class DatabaseService(DataService):
         except Exception as e:
             return None, str(e), 500
         finally:
-            if "conn" in locals() and conn.is_connected():
+            if "conn" in locals():
                 cursor.close()
                 conn.close()
 
@@ -178,6 +178,6 @@ class DatabaseService(DataService):
         except Exception as e:
             return None, str(e), 500
         finally:
-            if "conn" in locals() and conn.is_connected():
+            if "conn" in locals():
                 cursor.close()
                 conn.close()
