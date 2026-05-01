@@ -1,4 +1,6 @@
+import os
 from flask import Blueprint, jsonify, request
+
 from .dummy_service import DummyDataService
 from .db_service import DatabaseService
 
@@ -8,8 +10,10 @@ main = Blueprint("main", __name__)
 # DummyDataService will generate random sinusoidal data for testing.
 # DatabaseService will (hypothetically) connect to MariaDB and fetch real data.
 
-# data_service: DummyDataService = DummyDataService()
-data_service: DatabaseService = DatabaseService()
+if os.getenv("USE_DUMMY_DATA", default="false").lower() == "true":
+    data_service: DummyDataService = DummyDataService()
+else:
+    data_service: DatabaseService = DatabaseService()
 
 
 @main.route("/")
@@ -22,7 +26,7 @@ def get_patients():
     return jsonify(data_service.get_patients()), 200
 
 
-@main.route("/api/patients/<int:patient_id>/alerts", methods=["GET"])
+@main.route("/api/patients/<patient_id>/alerts", methods=["GET"])
 def get_patient_alerts(patient_id):
     start = request.args.get("start", type=int)
     end = request.args.get("end", type=int)
@@ -34,7 +38,7 @@ def get_patient_alerts(patient_id):
     return jsonify(data), status
 
 
-@main.route("/api/patients/<int:patient_id>/sensors", methods=["GET"])
+@main.route("/api/patients/<patient_id>/sensors", methods=["GET"])
 def get_patient_sensors(patient_id):
     data, error, status = data_service.get_patient_sensors(patient_id)
     if error:
@@ -43,7 +47,7 @@ def get_patient_sensors(patient_id):
 
 
 @main.route(
-    "/api/patients/<int:patient_id>/sensors/<int:sensor_id>/info", methods=["GET"]
+    "/api/patients/<patient_id>/sensors/<sensor_id>/info", methods=["GET"]
 )
 def get_sensor_info(patient_id, sensor_id):
     data, error, status = data_service.get_sensor_info(patient_id, sensor_id)
@@ -53,7 +57,7 @@ def get_sensor_info(patient_id, sensor_id):
 
 
 @main.route(
-    "/api/patients/<int:patient_id>/sensors/<int:sensor_id>/query", methods=["GET"]
+    "/api/patients/<patient_id>/sensors/<sensor_id>/query", methods=["GET"]
 )
 def query_sensor_data(patient_id, sensor_id):
     start = request.args.get("start", type=int)
