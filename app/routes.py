@@ -6,14 +6,12 @@ from .db_service import DatabaseService
 
 main = Blueprint("main", __name__)
 
-# Pick your poison
-# DummyDataService will generate random sinusoidal data for testing.
-# DatabaseService will (hypothetically) connect to MariaDB and fetch real data.
-
 if os.getenv("USE_DUMMY_DATA", default="false").lower() == "true":
+    # No database backend - generates random sinusoidal data for testing.
     data_service: DummyDataService = DummyDataService()
 else:
-    data_service: DatabaseService = DatabaseService()
+    # MariaDB backend - draws directly from a localhost mariadb instance for fetching real data
+    data_service: DatabaseService = DatabaseService(password=os.getenv("REMOTE_PASSWORD"))
 
 
 @main.route("/")

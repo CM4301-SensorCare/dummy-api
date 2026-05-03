@@ -1,20 +1,26 @@
-import mysql.connector
+import mariadb
+import os
 import time
 import random
 import uuid
-import datetime
+import dotenv
+
+from app.db_service import WrapCursor
+
+
+dotenv.load_dotenv()
 
 # Database config
 DB_CONFIG = {
     "host": "127.0.0.1",
     "user": "root",
-    "password": "password",  # Modify for real usage
-    "database": "monitoring"
+    "password": os.getenv("REMOTE_PASSWORD") or "",  # Modify for real usage
+    "database": "sensorhub"
 }
 
 def populate(n_months=3):
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = mariadb.connect(**DB_CONFIG)
         cursor = conn.cursor()
 
         print(f"Connected to database. Populating data for {n_months} months...")
@@ -113,10 +119,10 @@ def populate(n_months=3):
 
     except Exception as e:
         print(f"An error occurred: {e}")
-        if 'conn' in locals() and conn.is_connected():
+        if 'conn' in locals():
             conn.rollback()
     finally:
-        if 'conn' in locals() and conn.is_connected():
+        if 'conn' in locals():
             cursor.close()
             conn.close()
 

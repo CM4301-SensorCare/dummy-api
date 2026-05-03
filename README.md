@@ -8,9 +8,29 @@ This service exposes a REST API for reading and syncing patient monitoring data.
 - Content type: `application/json`
 - CORS: Enabled for all origins
 
-## Run Locally
+## Setup & Run Locally
 
-First, ensure your `.env` file contains `REMOTE_PASSWORD=...` for the login to your local db instance.
+First, determine the data source you would like to use & configure accordingly.
+
+### Running with a MariaDB instance?
+Either set your environment variables or create a .env file with the following set:
+
+```
+REMOTE_PASSWORD=...
+USE_DUMMY_DATA=false
+```
+
+After these are set, ensure your MariaDB instance has a database named `sensorhub`. You'll need to configure a login for the user `root` as well with the password set in `REMOTE_PASSWORD`. From testing, empty passwords prevent the database from being written to.
+
+### Running with Generated Data?
+
+Set your environment variables or create a .env file with the following set:
+
+```
+USE_DUMMY_DATA=true
+```
+
+### Launching:
 
 ```bash
 pip install -r requirements.txt
