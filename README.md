@@ -79,17 +79,20 @@ python3 test_app.py
 
 The API supports two data backends, allowing you to run it with or without a real database.
 
-1. **DummyDataService (Default)**: Uses an in-memory simulation that generates deterministic sensor data, alerts, and patient information on the fly. No database setup is required.
-2. **DatabaseService**: Connects to a real MariaDB/MySQL database (`sensorhub` schema). To switch to this mode, edit `app/routes.py` and replace `DummyDataService()` with `DatabaseService()`.
+1. **DummyDataService (Default)**: Uses an in-memory simulation that mathematically generates deterministic sensor data, alerts, and patient information on the fly. No database setup is required.
+2. **DatabaseService**: Connects to a real MariaDB/MySQL database (`monitoring` schema). To switch to this mode, edit `app/routes.py` and replace `DummyDataService()` with `DatabaseService()`.
 
-## Database Population (placeholder)
+## Database Population (Optional)
 
-There is a standalone script `populate_db.py` intended to seed the database with mock data for testing. Likewise, this will need implementing when the database backend is ready. The script is currently a template and will not work out-of-the-box.
+If you have switched the backend service to use the real database (`DatabaseService` instead of `DummyDataService`), you can quickly seed your local MariaDB instance with mock data:
 
 ```bash
 # Ensure your MariaDB instance is running locally with a 'monitoring' schema.
 python3 populate_db.py
 ```
+
+This will log into MariaDB (`localhost`, `root`, `password` by default) and populate 3 months of historical sensor data, users, and dummy alert insights. It is entirely optional and only needed if you aren't using the default in-memory simulator.
+
 
 ## Data Models
 
