@@ -1,4 +1,6 @@
+import threading
 from flask import Blueprint, jsonify, request
+from werkzeug.local import LocalProxy
 from .dummy_service import DummyDataService
 from .db_service import DatabaseService
 
@@ -8,8 +10,21 @@ main = Blueprint("main", __name__)
 # DummyDataService will generate random sinusoidal data for testing.
 # DatabaseService will (hypothetically) connect to MariaDB and fetch real data.
 
-data_service = DummyDataService()
-# data_service = DatabaseService()
+_service_instance = None
+_service_lock = threading.Lock()
+
+
+def _get_data_service():
+    global _service_instance
+    if _service_instance is None:
+        with _service_lock:
+            if _service_instance is None:
+                _service_instance = DummyDataService()
+                # _service_instance = DatabaseService()
+    return _service_instance
+
+
+data_service = LocalProxy(_get_data_service)
 
 
 @main.route("/")
