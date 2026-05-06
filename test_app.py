@@ -27,7 +27,7 @@ class TestDummyAPI(unittest.TestCase):
         else:
             self.patient_1_id = "1"
             self.sensor_1_id = "1"
-            self.sensor_2_id = "2" # This may have been 101?
+            self.sensor_2_id = "101"
 
     def test_home_endpoint(self):
         """Test the home endpoint returns running message."""
