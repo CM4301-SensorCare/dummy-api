@@ -2,3 +2,4 @@ flask
 flask-cors
 mariadb >= 1.1.14   # turns out this needs MariaDB Connector C preinstalled  (package manager, not pip) -- this may be easier to install first globally
 python-dotenv >= 1.2.2
+certifi

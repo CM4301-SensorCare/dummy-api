@@ -1,7 +1,16 @@
+import os
 import unittest
 import json
+import uuid
+
 from app import create_app
 
+# hardcoded ids for reproducibility
+INVALID_UUID = str(uuid.NIL)
+RESIDENCE_UUID = "431c8e97-6eb5-42c1-a295-5892a6387b00"
+DUMMY_RESIDENT_UUID = "8f5b62d2-dc4d-44da-b7fc-6a19aea687a1"
+DUMMY_SENSOR_1_UUID = "1b14d49b-e719-4aeb-b850-d0eb4cea61a6"
+DUMMY_SENSOR_2_UUID = "11466384-f077-4f92-88d2-50c4b2775fc0"
 
 class TestDummyAPI(unittest.TestCase):
     """Test suite for the Dummy API."""
@@ -10,6 +19,15 @@ class TestDummyAPI(unittest.TestCase):
         """Set up test client and test app."""
         self.app = create_app()
         self.client = self.app.test_client()
+
+        if (os.getenv("USE_DUMMY_DATA") or "false").lower() == "false":
+            self.patient_1_id = DUMMY_RESIDENT_UUID
+            self.sensor_1_id = DUMMY_SENSOR_1_UUID
+            self.sensor_2_id = DUMMY_SENSOR_2_UUID
+        else:
+            self.patient_1_id = "1"
+            self.sensor_1_id = "1"
+            self.sensor_2_id = "2" # This may have been 101?
 
     def test_home_endpoint(self):
         """Test the home endpoint returns running message."""
@@ -33,21 +51,21 @@ class TestDummyAPI(unittest.TestCase):
 
     def test_get_patient_alerts(self):
         """Test retrieving alerts for a specific patient."""
-        response = self.client.get("/api/patients/1/alerts")
+        response = self.client.get(f"/api/patients/{self.patient_1_id}/alerts")
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
         self.assertIsInstance(data, list)
 
     def test_get_patient_alerts_invalid_patient(self):
         """Test retrieving alerts for a non-existent patient."""
-        response = self.client.get("/api/patients/9999/alerts")
+        response = self.client.get(f"/api/patients/{INVALID_UUID}/alerts")
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
         self.assertEqual(data.get("error"), "Patient not found")
 
     def test_get_patient_sensors(self):
         """Test retrieving sensors for a patient."""
-        response = self.client.get("/api/patients/1/sensors")
+        response = self.client.get(f"/api/patients/{self.patient_1_id}/sensors")
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
         self.assertIn("ids", data)
@@ -55,7 +73,7 @@ class TestDummyAPI(unittest.TestCase):
 
     def test_get_patient_sensors_invalid_patient(self):
         """Test retrieving sensors for an invalid patient."""
-        response = self.client.get("/api/patients/9999/sensors")
+        response = self.client.get(f"/api/patients/{INVALID_UUID}/sensors")
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
         self.assertIn("error", data)
@@ -63,7 +81,7 @@ class TestDummyAPI(unittest.TestCase):
 
     def test_get_sensor_info(self):
         """Test retrieving sensor information."""
-        response = self.client.get("/api/patients/1/sensors/1/info")
+        response = self.client.get(f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/info")
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
         self.assertIn("sensor_id", data)
@@ -71,14 +89,14 @@ class TestDummyAPI(unittest.TestCase):
 
     def test_get_sensor_info_invalid_patient(self):
         """Test retrieving sensor info for invalid patient."""
-        response = self.client.get("/api/patients/9999/sensors/101/info")
+        response = self.client.get(f"/api/patients/{INVALID_UUID}/sensors/{self.sensor_2_id}/info")
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
         self.assertEqual(data["error"], "Patient not found")
 
     def test_get_sensor_info_invalid_sensor(self):
         """Test retrieving info for non-existent sensor."""
-        response = self.client.get("/api/patients/1/sensors/9999/info")
+        response = self.client.get(f"/api/patients/{self.patient_1_id}/sensors/{INVALID_UUID}/info")
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
         self.assertEqual(data["error"], "Sensor not found")
@@ -86,7 +104,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_query_sensor_data_valid(self):
         """Test querying sensor data with valid parameters."""
         response = self.client.get(
-            "/api/patients/1/sensors/1/query?start=0&end=86400&interval=60"
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/query?start=0&end=86400&interval=60"
         )
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
@@ -98,7 +116,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_query_sensor_data_with_window(self):
         """Test querying sensor data with a day window."""
         response = self.client.get(
-            "/api/patients/1/sensors/1/query?start=3600&end=90000&interval=60&window=1d"
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/query?start=3600&end=90000&interval=60&window=1d"
         )
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
@@ -106,7 +124,7 @@ class TestDummyAPI(unittest.TestCase):
 
     def test_query_sensor_data_missing_parameters(self):
         """Test querying sensor data without required parameters."""
-        response = self.client.get("/api/patients/1/sensors/1/query?start=0&end=86400")
+        response = self.client.get(f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/query?start=0&end=86400")
         self.assertEqual(response.status_code, 400)
         data = json.loads(response.data)
         self.assertIn("error", data)
@@ -114,7 +132,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_query_sensor_data_invalid_parameters(self):
         """Test querying sensor data with invalid parameters."""
         response = self.client.get(
-            "/api/patients/1/sensors/1/query?start=100&end=50&interval=60"
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/query?start=100&end=50&interval=60"
         )
         self.assertEqual(response.status_code, 400)
         data = json.loads(response.data)
@@ -123,7 +141,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_query_sensor_data_zero_interval(self):
         """Test querying sensor data with zero interval."""
         response = self.client.get(
-            "/api/patients/1/sensors/1/query?start=0&end=86400&interval=0"
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/query?start=0&end=86400&interval=0"
         )
         self.assertEqual(response.status_code, 400)
         data = json.loads(response.data)
@@ -132,7 +150,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_query_sensor_data_invalid_patient(self):
         """Test querying sensor data for invalid patient."""
         response = self.client.get(
-            "/api/patients/9999/sensors/101/query?start=0&end=86400&interval=60"
+            f"/api/patients/{INVALID_UUID}/sensors/{self.sensor_2_id}/query?start=0&end=86400&interval=60"
         )
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
@@ -141,7 +159,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_query_sensor_data_invalid_sensor(self):
         """Test querying sensor data for invalid sensor."""
         response = self.client.get(
-            "/api/patients/1/sensors/9999/query?start=0&end=86400&interval=60"
+            f"/api/patients/{self.patient_1_id}/sensors/{INVALID_UUID}/query?start=0&end=86400&interval=60"
         )
         self.assertEqual(response.status_code, 404)
         data = json.loads(response.data)
@@ -156,7 +174,7 @@ class TestDummyAPI(unittest.TestCase):
             ]
         }
         response = self.client.post(
-            "/api/patients/1/sensors/1/sync",
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/sync",
             data=json.dumps(payload),
             content_type="application/json",
         )
@@ -168,7 +186,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_sync_sensor_data_empty_payload(self):
         """Test syncing sensor data with empty payload."""
         response = self.client.post(
-            "/api/patients/1/sensors/1/sync",
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/sync",
             data=json.dumps({}),
             content_type="application/json",
         )
@@ -179,7 +197,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_sync_sensor_data_no_data_field(self):
         """Test syncing sensor data without 'data' field."""
         response = self.client.post(
-            "/api/patients/1/sensors/1/sync",
+            f"/api/patients/{self.patient_1_id}/sensors/{self.sensor_1_id}/sync",
             data=json.dumps({"invalid": "payload"}),
             content_type="application/json",
         )
@@ -191,7 +209,7 @@ class TestDummyAPI(unittest.TestCase):
         """Test syncing sensor data for invalid patient."""
         payload = {"data": [{"start_time": 0, "end_time": 3600, "data": 22.5}]}
         response = self.client.post(
-            "/api/patients/9999/sensors/101/sync",
+            f"/api/patients/{INVALID_UUID}/sensors/{self.sensor_2_id}/sync",
             data=json.dumps(payload),
             content_type="application/json",
         )
@@ -203,7 +221,7 @@ class TestDummyAPI(unittest.TestCase):
         """Test syncing sensor data for invalid sensor."""
         payload = {"data": [{"start_time": 0, "end_time": 3600, "data": 22.5}]}
         response = self.client.post(
-            "/api/patients/1/sensors/9999/sync",
+            f"/api/patients/{self.patient_1_id}/sensors/{INVALID_UUID}/sync",
             data=json.dumps(payload),
             content_type="application/json",
         )

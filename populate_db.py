@@ -1,16 +1,10 @@
-# This is a template standalone script to populate the database with dummy data for testing purposes.
-# It has not been tested against the actual database and is not guaranteed to work out-of-the-box.
-# It is intended as a starting point for Will.
-
 import mariadb
 import os
 import time
 import random
-import uuid
 import dotenv
 
-from app.db_service import WrapCursor
-
+from test_app import RESIDENCE_UUID, DUMMY_RESIDENT_UUID, DUMMY_SENSOR_1_UUID, DUMMY_SENSOR_2_UUID
 
 dotenv.load_dotenv()
 
@@ -22,6 +16,12 @@ DB_CONFIG = {
     "database": "sensorhub"
 }
 
+
+SENSORS = [
+    (DUMMY_SENSOR_1_UUID, "Bedroom Temp", "float", "celsius", RESIDENCE_UUID, "Temp sensor"),
+    (DUMMY_SENSOR_2_UUID, "Living Room Noise", "float", "decibels", RESIDENCE_UUID, "Noise sensor")
+]
+
 def populate(n_months=3):
     try:
         conn = mariadb.connect(**DB_CONFIG)
@@ -30,31 +30,25 @@ def populate(n_months=3):
         print(f"Connected to database. Populating data for {n_months} months...")
         
         # 1. Create a Residence
-        residence_id = str(uuid.uuid4())
         cursor.execute("INSERT INTO Residence (id, placeholder) VALUES (%s, %s)", 
-                       (residence_id, b'My Residence'))
+                       (RESIDENCE_UUID, b'My Residence'))
 
         # 2. Create an Account (Patient)
-        account_id = "1"  # Forcing "1" so the API matches expectations easily
+        account_id = DUMMY_RESIDENT_UUID  # Forcing "1" so the API matches expectations easily
         cursor.execute("INSERT INTO Account (id, email, auth_details) VALUES (%s, %s, %s)", 
                        (account_id, 'patient_one@example.com', b'auth'))
 
         # 3. Create ResidenceMembership
         cursor.execute("INSERT INTO ResidenceMembership (residence_id, user_id, is_carer) VALUES (%s, %s, %s)", 
-                       (residence_id, account_id, False))
+                       (RESIDENCE_UUID, account_id, False))
 
         # 4. Create Sensors
-        sensors = [
-            ("1", "Bedroom Temp", "float", "celsius", residence_id, "Temp sensor"),
-            ("2", "Living Room Noise", "float", "decibels", residence_id, "Noise sensor")
-        ]
-        
         insert_sensor = """
             INSERT INTO Sensor 
             (sensor_id, friendly_name, encoding_type, data_type, residence_id, description) 
             VALUES (%s, %s, %s, %s, %s, %s)
         """
-        cursor.executemany(insert_sensor, sensors)
+        cursor.executemany(insert_sensor, SENSORS)
 
         # 5. Populate Data for N months
         now = int(time.time())
@@ -75,7 +69,7 @@ def populate(n_months=3):
         # Adding 1 point per hour per sensor to not overload DB
         step = 3600
         while current_time < now:
-            for s_id, s_name, _, s_type, _, _ in sensors:
+            for s_id, s_name, _, s_type, _, _ in SENSORS:
                 if s_type == 'celsius':
                     val = 20.0 + (random.random() * 5)
                 else:

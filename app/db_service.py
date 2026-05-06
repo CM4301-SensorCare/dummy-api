@@ -2,7 +2,7 @@ import mariadb
 import time
 from mariadb import Connection, Cursor
 
-import util
+from .util import *
 from .services import DataService
 
 # Duplicated from LocalHub -- it's easier to do this than to organise
@@ -123,7 +123,7 @@ class DatabaseService(DataService):
             with WrapCursor(self._get_connection(), dictionay=True) as cursor:
                 cursor.execute(
                     "INSERT INTO Sensor VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (sensor_id, residence_id, friendly_name, encoding_type, data_type, description, util.unix_now())
+                    (sensor_id, residence_id, friendly_name, encoding_type, data_type, description, unix_now())
                 )
                 return None, "Successfully Paired", 200
         except Exception as e:
