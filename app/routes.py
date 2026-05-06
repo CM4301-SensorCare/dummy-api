@@ -7,15 +7,19 @@ from .db_service import DatabaseService
 
 main = Blueprint("main", __name__)
 
-# Pick your poison
-# DummyDataService will generate random sinusoidal data for testing.
-# DatabaseService will (hypothetically) connect to MariaDB and fetch real data.
+# Service Selection:
+# DummyDataService generates synthetic sinusoidal data for testing intuitively without real sensors.
+# DatabaseService connects to a MariaDB instance to fetch persistent data.
 
 _service_instance = None
 _service_lock = threading.Lock()
 
 
 def _get_data_service():
+    """
+    Returns the active data service instance based on the configuration.
+    Currently uses DummyDataService by default.
+    """
     global _service_instance
     if _service_instance is None:
         with _service_lock:
@@ -33,16 +37,19 @@ data_service = LocalProxy(_get_data_service)
 
 @main.route("/")
 def home():
+    """Health check endpoint to verify the API is running."""
     return jsonify({"message": "API is running"})
 
 
 @main.route("/api/patients", methods=["GET"])
 def get_patients():
+    """Retrieve a list of all patients."""
     return jsonify(data_service.get_patients()), 200
 
 
 @main.route("/api/patients/<patient_id>/alerts", methods=["GET"])
 def get_patient_alerts(patient_id):
+    """Retrieve alerts/insights for a specific patient within a time window."""
     start = request.args.get("start", type=int)
     end = request.args.get("end", type=int)
 
@@ -55,6 +62,7 @@ def get_patient_alerts(patient_id):
 
 @main.route("/api/patients/<patient_id>/sensors", methods=["GET"])
 def get_patient_sensors(patient_id):
+    """Retrieve a list of available sensor IDs for a specific patient."""
     data, error, status = data_service.get_patient_sensors(patient_id)
     if error:
         return jsonify({"error": error}), status
@@ -65,6 +73,7 @@ def get_patient_sensors(patient_id):
     "/api/patients/<patient_id>/sensors/<sensor_id>/info", methods=["GET"]
 )
 def get_sensor_info(patient_id, sensor_id):
+    """Retrieve metadata and information for a specific sensor."""
     data, error, status = data_service.get_sensor_info(patient_id, sensor_id)
     if error:
         return jsonify({"error": error}), status
@@ -75,6 +84,7 @@ def get_sensor_info(patient_id, sensor_id):
     "/api/patients/<patient_id>/sensors/<sensor_id>/query", methods=["GET"]
 )
 def query_sensor_data(patient_id, sensor_id):
+    """Query time-series data for a specific sensor over a given time range."""
     start = request.args.get("start", type=int)
     end = request.args.get("end", type=int)
     interval = request.args.get("interval", type=int)
@@ -94,6 +104,7 @@ def query_sensor_data(patient_id, sensor_id):
     methods=["POST"],
 )
 def sync_sensor_data(patient_id, sensor_id):
+    """Sync/upload new sensor readings from local hub to db."""
     payload = request.get_json()
     data, error, status = data_service.sync_sensor_data(patient_id, sensor_id, payload)
 

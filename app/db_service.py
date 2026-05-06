@@ -44,7 +44,7 @@ class DatabaseService(DataService):
     def get_patients(self):
         try:
             with WrapCursor(self._get_connection(), dictionay=True) as cursor:
-                # Simplified: fetching all Accounts. In a real app we might filter by ResidenceMembership.is_carer
+                # Simplified: fetching all Accounts. In a production application we might filter by ResidenceMembership.is_carer
                 cursor.execute("SELECT id, email AS name, '' AS address, 'normal' AS status FROM Account")
                 patients = cursor.fetchall()
                 return patients

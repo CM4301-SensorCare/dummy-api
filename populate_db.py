@@ -1,3 +1,7 @@
+# This is a template standalone script to populate the database with dummy data for testing purposes.
+# It has not been tested against the actual database and is not guaranteed to work out-of-the-box.
+# It is intended as a starting point for Will.
+
 import mariadb
 import os
 import time
@@ -14,7 +18,7 @@ dotenv.load_dotenv()
 DB_CONFIG = {
     "host": "127.0.0.1",
     "user": "root",
-    "password": os.getenv("REMOTE_PASSWORD") or "",  # Modify for real usage
+    "password": os.getenv("REMOTE_PASSWORD") or "",  # Modify for production usage
     "database": "sensorhub"
 }
 

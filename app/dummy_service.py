@@ -2,7 +2,7 @@ import random
 import math
 import time
 from .services import DataService
-from .testdata import patients, alerts, SENSORS
+from .testdata import patients, SENSORS
 
 _patient_ids = {p["id"] for p in patients}
 print(f"Loaded patient IDs: {_patient_ids}")
@@ -17,6 +17,10 @@ _SECONDS_PER_DAY = 24 * 60 * 60
 
 
 def _is_day_window(window):
+    """
+    Checks if a provided window string represents a day-based window 
+    (e.g., '7d'). Returns True if it is a multi-day format.
+    """
     if not window:
         return False
     normalized = window.strip().lower()
@@ -25,7 +29,7 @@ def _is_day_window(window):
     return normalized.endswith("d") and normalized[:-1].isdigit()
 
 
-# Comment out the Mr Smith entry below to disable the long-term drift.
+# Comment out the Patient 2 entry below to disable the long-term drift.
 _patient_long_term_trends = {
     2: {
         "decibels": {
@@ -97,6 +101,10 @@ _ALERT_THRESHOLDS = {
 
 
 def _generate_sinusoidal_value(data_type, timestamp, sensor_id):
+    """
+    Calculates a baseline sinusoidal value for a given timestamp and sensor type,
+    ensuring natural cyclic variation appropriate to the sensor data type.
+    """
     # offset the data by 4 hours to make the rest period more conventional
     timestamp -= 4 * 3600
 
@@ -135,6 +143,10 @@ def _generate_sinusoidal_value(data_type, timestamp, sensor_id):
 
 
 def _apply_patient_trend(patient_id, data_type, timestamp, query_end_timestamp, value):
+    """
+    Applies any long-term decay or increase based on predefined metrics
+    within _patient_long_term_trends to simulate gradual degradation.
+    """
     trend = _patient_long_term_trends.get(patient_id, {}).get(data_type)
     if trend is None:
         return value
@@ -156,28 +168,33 @@ def _apply_patient_trend(patient_id, data_type, timestamp, query_end_timestamp, 
 
 
 def _apply_universal_noise(data_type, value):
+    """Adds uniform randomness into generated base sensor values for realism."""
     noise_level = _noise_levels.get(data_type, 1.0)
     return value + random.uniform(-noise_level, noise_level)
 
 
 def _round_if_needed(data_type, value):
+    """Rounds values corresponding to data types that fundamentally record events rather than analogues."""
     if data_type in ["events"]:
         return round(value)
     return value
 
 
 def _add_integer_noise(data_type, value):
+    """Injects discrete single-variable noise values to event thresholds randomly."""
     if data_type in ["events"]:
         return max(0, value + random.choice([-1, 0, 0, 0, 0, 1]))
     return value
 
 
 def _clip_sensor_value(data_type, value):
+    """Locks a sensor value between its acceptable minimum and maximum mathematical thresholds."""
     lo, hi = _data_ranges.get(data_type, (0.0, 100.0))
     return round(max(lo, min(hi, value)), 2)
 
 
 def _get_current_sensor_value(sensor_id, patient_id, data_type):
+    """Assembles all noise generation components to evaluate exactly one current timestamp value."""
     now = int(time.time())
     value = _generate_sinusoidal_value(data_type, now, sensor_id)
     value = _apply_patient_trend(patient_id, data_type, now, now, value)
@@ -187,6 +204,10 @@ def _get_current_sensor_value(sensor_id, patient_id, data_type):
 
 
 def _get_event_count_in_window(sensor_id, patient_id, start_time, end_time):
+    """
+    Computes the cumulative occurrences bounded between two timestamps for
+    event-based sensors (e.g. motion detection).
+    """
     event_count = 0
     step = 60 * 60  # Check hourly
     ts = start_time
@@ -203,6 +224,10 @@ def _get_event_count_in_window(sensor_id, patient_id, start_time, end_time):
 
 
 def _get_sensor_value_for_day(sensor_id, patient_id, data_type, day_start_timestamp):
+    """
+    Estimates the median metric representation across a 24-hour period window
+    to check against threshold severity logic.
+    """
     day_midpoint = day_start_timestamp + (_SECONDS_PER_DAY // 2)
     value = _generate_sinusoidal_value(data_type, day_midpoint, sensor_id)
     value = _apply_patient_trend(
@@ -214,6 +239,10 @@ def _get_sensor_value_for_day(sensor_id, patient_id, data_type, day_start_timest
 
 
 def _generate_alerts():
+    """
+    Iterates across all configured sensors within the recent 30-day window
+    to populate threshold breaches into actionable patient alerts.
+    """
     generated_alerts = []
     alert_id = 1
     now = int(time.time())
@@ -295,6 +324,10 @@ def _generate_alerts():
 
 
 class DummyDataService(DataService):
+    """
+    Simulates a backend data layer. Generates in-memory datasets of 
+    sinusoidal long-term patterns for testing scenarios.
+    """
     def __init__(self, precalc_insights: bool = True):
         print(
             "Generating 3 months of static dummy data for the session. Please wait..."
@@ -356,6 +389,7 @@ class DummyDataService(DataService):
             print("Finished pre-calculating insights.")
 
     def get_patients(self):
+        """Returns the fully managed list of dummy patient dictionaries."""
         return patients
 
     def generate_patient_dataset(
@@ -366,6 +400,12 @@ class DummyDataService(DataService):
         interval,
         window=None,
     ):
+        """
+        Generate a fixed dataset for all sensors belonging to a patient.
+
+        This is intended for offline testing, where the same generated baseline
+        can be saved and reused before injecting scenario-specific anomalies.
+        """
         if not hasattr(self, "_dataset_cache"):
             self._dataset_cache = {}
 
@@ -376,12 +416,6 @@ class DummyDataService(DataService):
         if cache_key in self._dataset_cache:
             return self._dataset_cache[cache_key], None, 200
 
-        """
-        Generate a fixed dataset for all sensors belonging to a patient.
-
-        This is intended for offline testing, where the same generated baseline
-        can be saved and reused before injecting scenario-specific anomalies.
-        """
         sensors_response, error, status = self.get_patient_sensors(patient_id)
         if error:
             return None, error, status
@@ -426,6 +460,9 @@ class DummyDataService(DataService):
         return res, None, 200
 
     def get_patient_alerts(self, patient_id, start, end):
+        """
+        Retrieves the precalculated insights and alerts generated for the user
+        """
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
 
@@ -442,11 +479,13 @@ class DummyDataService(DataService):
         return alerts, None, 200
 
     def get_patient_sensors(self, patient_id):
+        """Fetches the available sensors attached to the selected dummy patient."""
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
         return {"ids": [s["sensor_id"] for s in SENSORS]}, None, 200
 
     def get_sensor_info(self, patient_id, sensor_id):
+        """Returns the metadata attributes (friendly names, threshold details, data types) of a sensor."""
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
         sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)
@@ -455,6 +494,9 @@ class DummyDataService(DataService):
         return sensor, None, 200
 
     def query_sensor_data(self, patient_id, sensor_id, start, end, interval, window):
+        """
+        Returns the mocked sensor values over a specified timeframe window.
+        """
         if not hasattr(self, "_sensor_cache"):
             self._sensor_cache = {}
 
@@ -514,6 +556,11 @@ class DummyDataService(DataService):
         return res, None, 200
 
     def sync_sensor_data(self, patient_id, sensor_id, payload):
+        """
+        Receives a stream input of external sensor parameters payload.
+        
+        This is a placeholder for the pending mariadb and sensor integration.
+        """
         if patient_id not in _patient_ids:
             return None, "Patient not found", 404
         sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)

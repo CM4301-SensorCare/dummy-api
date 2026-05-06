@@ -2,9 +2,6 @@ import unittest
 import json
 from app import create_app
 
-# Some tests (without waranty use at your own risk)
-# Just makes sure I haven't broken anything
-
 
 class TestDummyAPI(unittest.TestCase):
     """Test suite for the Dummy API."""
