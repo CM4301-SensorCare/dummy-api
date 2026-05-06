@@ -328,7 +328,7 @@ class DummyDataService(DataService):
     Simulates a backend data layer. Generates in-memory datasets of 
     sinusoidal long-term patterns for testing scenarios.
     """
-    def __init__(self, precalc_insights: bool = True, precalc_insights: bool = True):
+    def __init__(self, precalc_insights: bool = True):
         print(
             "Generating 3 months of static dummy data for the session. Please wait..."
         )
@@ -363,35 +363,34 @@ class DummyDataService(DataService):
         self._precalced_30d = {}
 
         if precalc_insights:
-            if precalc_insights:
             print("Pre-calculating 7-day and 30-day insights for all patients...")
-                from .anomaly_insight.api import generate_insights
+            from .anomaly_insight.api import generate_insights
 
-                end_time = self._session_start_time
-                for patient in patients:
-                    pid = patient["id"]
+            end_time = self._session_start_time
+            for patient in patients:
+                pid = patient["id"]
 
-                    payload_7d, _, _ = self.generate_patient_dataset(
-                        pid, end_time - (37 * _SECONDS_PER_DAY), end_time, 60
-                    )
-                    alerts_7d = generate_insights(
-                    
-                    payload_7d, pid, end_time, analysis_days=7
-                
+                payload_7d, _, _ = self.generate_patient_dataset(
+                    pid, end_time - (37 * _SECONDS_PER_DAY), end_time, 60
                 )
-                    self._precalced_7d[pid] = alerts_7d
-
-                    payload_30d, _, _ = self.generate_patient_dataset(
-                        pid, end_time - (60 * _SECONDS_PER_DAY), end_time, 60
-                    )
-                    alerts_30d = generate_insights(
-                    
-                    payload_30d, pid, end_time, analysis_days=30
+                alerts_7d = generate_insights(
                 
-                )
-                    self._precalced_30d[pid] = alerts_30d
+                payload_7d, pid, end_time, analysis_days=7
+            
+            )
+                self._precalced_7d[pid] = alerts_7d
 
-                print("Finished pre-calculating insights.")
+                payload_30d, _, _ = self.generate_patient_dataset(
+                    pid, end_time - (60 * _SECONDS_PER_DAY), end_time, 60
+                )
+                alerts_30d = generate_insights(
+                
+                payload_30d, pid, end_time, analysis_days=30
+            
+            )
+                self._precalced_30d[pid] = alerts_30d
+
+            print("Finished pre-calculating insights.")
 
     def get_patients(self):
         """Returns the fully managed list of dummy patient dictionaries."""
