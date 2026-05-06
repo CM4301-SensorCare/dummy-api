@@ -2,8 +2,10 @@ import os
 import unittest
 import json
 import uuid
-
+import dotenv
 from app import create_app
+
+dotenv.load_dotenv()
 
 # hardcoded ids for reproducibility
 try:
@@ -56,6 +58,7 @@ class TestDummyAPI(unittest.TestCase):
     def test_get_patient_alerts(self):
         """Test retrieving alerts for a specific patient."""
         response = self.client.get(f"/api/patients/{self.patient_1_id}/alerts")
+        print(f"Response data for patient {self.patient_1_id} alerts: {response.data}")
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
         self.assertIsInstance(data, list)

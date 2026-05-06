@@ -1,12 +1,12 @@
 patients = [
     {
-        "id": 1,
+        "id": "1",
         "name": "Ms. Jones",
         "address": "13 Park Place, Cathays, Cardiff",
         "status": "informational",
     },
     {
-        "id": 2,
+        "id": "2",
         "name": "Mr. Smith",
         "address": "22 Queen Street, Cardiff",
         "status": "informational",
@@ -15,7 +15,7 @@ patients = [
 
 SENSORS = [
     {
-        "sensor_id": 1,
+        "sensor_id": "1",
         "friendly_name": "Bedroom Temperature",
         "data_type": "celsius",
         "description": "Monitors ambient temperature in the bedroom.",
@@ -26,7 +26,7 @@ SENSORS = [
         },
     },
     {
-        "sensor_id": 2,
+        "sensor_id": "2",
         "friendly_name": "Living Room Sound",
         "data_type": "decibels",
         "description": "Monitors ambient sound levels in the living room.",

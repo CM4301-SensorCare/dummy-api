@@ -4,7 +4,7 @@ import time
 from .services import DataService
 from .testdata import patients, SENSORS
 
-_patient_ids = {p["id"] for p in patients}
+_patient_ids = {str(p["id"]) for p in patients}
 print(f"Loaded patient IDs: {_patient_ids}")
 _data_ranges = {
     "celsius": (3.0, 25.0),
@@ -31,7 +31,7 @@ def _is_day_window(window):
 
 # Comment out the Patient 2 entry below to disable the long-term drift.
 _patient_long_term_trends = {
-    2: {
+    "2": {
         "decibels": {
             "start": 12 * _SECONDS_PER_DAY,
             "end": 0,
@@ -121,7 +121,7 @@ def _generate_sinusoidal_value(data_type, timestamp, sensor_id):
     )
 
     cycle_position = timestamp / model["period"]
-    sensor_phase = sensor_id * 0.37
+    sensor_phase = int(sensor_id) * 0.37
     value = model["baseline"]
 
     value += model["amplitude"] * math.sin(
@@ -467,7 +467,7 @@ class DummyDataService(DataService):
         """
         Retrieves the precalculated insights and alerts generated for the user
         """
-        if patient_id not in _patient_ids:
+        if str(patient_id) not in _patient_ids:
             return None, "Patient not found", 404
 
         if start is None or end is None:
@@ -484,15 +484,15 @@ class DummyDataService(DataService):
 
     def get_patient_sensors(self, patient_id):
         """Fetches the available sensors attached to the selected dummy patient."""
-        if patient_id not in _patient_ids:
+        if str(patient_id) not in _patient_ids:
             return None, "Patient not found", 404
         return {"ids": [s["sensor_id"] for s in SENSORS]}, None, 200
 
     def get_sensor_info(self, patient_id, sensor_id):
         """Returns the metadata attributes (friendly names, threshold details, data types) of a sensor."""
-        if patient_id not in _patient_ids:
+        if str(patient_id) not in _patient_ids:
             return None, "Patient not found", 404
-        sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)
+        sensor = next((s for s in SENSORS if str(s["sensor_id"]) == str(sensor_id)), None)
         if sensor is None:
             return None, "Sensor not found", 404
         return sensor, None, 200
@@ -511,9 +511,9 @@ class DummyDataService(DataService):
         if cache_key in self._sensor_cache:
             return self._sensor_cache[cache_key], None, 200
 
-        if patient_id not in _patient_ids:
+        if str(patient_id) not in _patient_ids:
             return None, "Patient not found", 404
-        sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)
+        sensor = next((s for s in SENSORS if str(s["sensor_id"]) == str(sensor_id)), None)
         if sensor is None:
             return None, "Sensor not found", 404
 
@@ -565,9 +565,9 @@ class DummyDataService(DataService):
         
         This is a placeholder for the pending mariadb and sensor integration.
         """
-        if patient_id not in _patient_ids:
+        if str(patient_id) not in _patient_ids:
             return None, "Patient not found", 404
-        sensor = next((s for s in SENSORS if s["sensor_id"] == sensor_id), None)
+        sensor = next((s for s in SENSORS if str(s["sensor_id"]) == str(sensor_id)), None)
         if sensor is None:
             return None, "Sensor not found", 404
 
