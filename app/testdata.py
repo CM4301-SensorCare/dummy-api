@@ -13,11 +13,6 @@ patients = [
     },
 ]
 
-alerts = [
-    # Alerts are now generated dynamically based on thresholds
-    # See routes.py _generate_alerts() and _ALERT_THRESHOLDS
-]
-
 SENSORS = [
     {
         "sensor_id": 1,

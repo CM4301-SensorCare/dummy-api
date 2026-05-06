@@ -1,8 +1,11 @@
-import mysql.connector  # @Will idk what you'll use for mariadb connection
+import mysql.connector
 import json
 import time
 from .services import DataService
 
+# NOTE: This DatabaseService is currently a template showing how this might 
+# connects to the MariaDB instance. It almost definitely will not work out-of-the-box
+# Again, a starting point for Will.
 
 class DatabaseService(DataService):
     def __init__(
@@ -22,7 +25,7 @@ class DatabaseService(DataService):
         try:
             conn = self._get_connection()
             cursor = conn.cursor(dictionary=True)
-            # Simplified: fetching all Accounts. In a real app we might filter by ResidenceMembership.is_carer
+            # Simplified: fetching all Accounts. In a production application we might filter by ResidenceMembership.is_carer
             cursor.execute(
                 "SELECT id, email AS name, '' AS address, 'normal' AS status FROM Account"
             )

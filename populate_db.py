@@ -1,14 +1,17 @@
+# This is a template standalone script to populate the database with dummy data for testing purposes.
+# It has not been tested against the actual database and is not guaranteed to work out-of-the-box.
+# It is intended as a starting point for Will.
+
 import mysql.connector
 import time
 import random
 import uuid
-import datetime
 
 # Database config
 DB_CONFIG = {
     "host": "127.0.0.1",
     "user": "root",
-    "password": "password",  # Modify for real usage
+    "password": "password",  # Modify for production usage
     "database": "monitoring"
 }
 
