@@ -6,7 +6,11 @@ import uuid
 from app import create_app
 
 # hardcoded ids for reproducibility
-INVALID_UUID = str(uuid.NIL)
+try:
+    INVALID_UUID = str(uuid.NIL)
+except AttributeError:
+    INVALID_UUID = "00000000-0000-0000-0000-000000000000"
+
 RESIDENCE_UUID = "431c8e97-6eb5-42c1-a295-5892a6387b00"
 DUMMY_RESIDENT_UUID = "8f5b62d2-dc4d-44da-b7fc-6a19aea687a1"
 DUMMY_SENSOR_1_UUID = "1b14d49b-e719-4aeb-b850-d0eb4cea61a6"
