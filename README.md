@@ -1,4 +1,4 @@
-# API Documentation (Sam)
+# API Documentation
 
 This service exposes a REST API for reading and syncing patient monitoring data.
 
