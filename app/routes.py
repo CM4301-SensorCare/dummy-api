@@ -1,9 +1,8 @@
 import os
+import dotenv
 import threading
 from flask import Blueprint, jsonify, request
 from werkzeug.local import LocalProxy
-from .dummy_service import DummyDataService
-from .db_service import DatabaseService
 
 main = Blueprint("main", __name__)
 
@@ -21,15 +20,20 @@ def _get_data_service():
     Currently uses DummyDataService by default.
     """
     global _service_instance
+    dotenv.load_dotenv()
     if _service_instance is None:
         with _service_lock:
             if _service_instance is None:
                 if os.getenv("USE_DUMMY_DATA", default="false").lower() == "true":
+                    print("Using DummyDataService for data generation.")
+                    from .dummy_service import DummyDataService
                     # No database backend - generates random sinusoidal data for testing.
-                    data_service: DummyDataService = DummyDataService()
+                    _service_instance = DummyDataService(precalc_insights=True)
                 else:
+                    print("Using DatabaseService for real data fetching.")
+                    from .db_service import DatabaseService
                     # MariaDB backend - draws directly from a localhost mariadb instance for fetching real data
-                    data_service: DatabaseService = DatabaseService(password=os.getenv("REMOTE_PASSWORD"))
+                    _service_instance = DatabaseService(password=os.getenv("REMOTE_PASSWORD"))
     return _service_instance
 
 data_service = LocalProxy(_get_data_service)

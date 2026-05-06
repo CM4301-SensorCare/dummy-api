@@ -1,4 +1,8 @@
-import mariadb
+try:
+    import mariadb
+except ImportError:
+    print("mariadb module not found. Please install it using 'pip install mariadb'")
+    exit(1)
 import os
 import time
 import random

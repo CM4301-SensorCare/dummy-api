@@ -1,6 +1,6 @@
 import mariadb
-import time
 from mariadb import Connection, Cursor
+import time
 
 from .util import *
 from .services import DataService
@@ -30,7 +30,7 @@ class WrapCursor:
 class DatabaseService(DataService):
 
     # todo: chuck this on a proper config solution? Env variables work for now.
-    def __init__(self, host="127.0.0.1", user="root", password=None, database="sensorhub"):
+    def __init__(self, host="127.0.0.1", er="root", password=None, database="sensorhub"):
         self.config = {
             "host": host,
             "user": user,
