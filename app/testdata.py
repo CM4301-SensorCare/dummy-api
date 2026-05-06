@@ -3,13 +3,13 @@ patients = [
         "id": 1,
         "name": "Ms. Jones",
         "address": "13 Park Place, Cathays, Cardiff",
-        "status": "ok",
+        "status": "informational",
     },
     {
         "id": 2,
         "name": "Mr. Smith",
         "address": "22 Queen Street, Cardiff",
-        "status": "ok",
+        "status": "informational",
     },
 ]
 

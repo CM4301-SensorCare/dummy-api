@@ -1,17 +1,34 @@
 import os
+import threading
 from flask import Blueprint, jsonify, request
-
+from werkzeug.local import LocalProxy
 from .dummy_service import DummyDataService
 from .db_service import DatabaseService
 
 main = Blueprint("main", __name__)
 
-if os.getenv("USE_DUMMY_DATA", default="false").lower() == "true":
-    # No database backend - generates random sinusoidal data for testing.
-    data_service: DummyDataService = DummyDataService()
-else:
-    # MariaDB backend - draws directly from a localhost mariadb instance for fetching real data
-    data_service: DatabaseService = DatabaseService(password=os.getenv("REMOTE_PASSWORD"))
+# Pick your poison
+# DummyDataService will generate random sinusoidal data for testing.
+# DatabaseService will (hypothetically) connect to MariaDB and fetch real data.
+
+_service_instance = None
+_service_lock = threading.Lock()
+
+
+def _get_data_service():
+    global _service_instance
+    if _service_instance is None:
+        with _service_lock:
+            if _service_instance is None:
+                if os.getenv("USE_DUMMY_DATA", default="false").lower() == "true":
+                    # No database backend - generates random sinusoidal data for testing.
+                    data_service: DummyDataService = DummyDataService()
+                else:
+                    # MariaDB backend - draws directly from a localhost mariadb instance for fetching real data
+                    data_service: DatabaseService = DatabaseService(password=os.getenv("REMOTE_PASSWORD"))
+    return _service_instance
+
+data_service = LocalProxy(_get_data_service)
 
 
 @main.route("/")
